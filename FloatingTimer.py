@@ -2,11 +2,11 @@
 import sys
 import time
 
-from PySide6.QtCore import Qt, QTimer, QPropertyAnimation, QEasingCurve
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QFont, QColor, QPainter
 from PySide6.QtWidgets import (
     QApplication, QWidget, QLabel,
-    QHBoxLayout, QGraphicsOpacityEffect
+    QHBoxLayout
 )
 
 
@@ -65,19 +65,12 @@ class TimerOverlay(QWidget):
         layout.addWidget(self.colon)
 
         # Animate only final colon
-        self.opacity_effect = QGraphicsOpacityEffect(self.colon)
-        self.opacity_effect.setOpacity(1.0)
-        self.colon.setGraphicsEffect(self.opacity_effect)
+        self.colon_opacity = 1.0
+        self.blink_direction = -1
 
-        self.blink = QPropertyAnimation(
-            self.opacity_effect, b"opacity", self
-        )
-        self.blink.setDuration(1000)
-        self.blink.setStartValue(1.0)
-        self.blink.setKeyValueAt(0.5, 0.8)
-        self.blink.setEndValue(1.0)
-        self.blink.setEasingCurve(QEasingCurve.Type.InOutSine)
-        self.blink.setLoopCount(-1)
+        self.blink = QTimer(self)
+        self.blink.setInterval(50)
+        self.blink.timeout.connect(self.animate_colon)
 
         self.move(500, 300)
         self.show()
@@ -89,6 +82,20 @@ class TimerOverlay(QWidget):
         painter.setBrush(QColor(0, 0, 0, 77))
         painter.drawRoundedRect(self.rect(), 30, 30)
 
+    def animate_colon(self):
+        self.colon_opacity += self.blink_direction * 0.06
+
+        if self.colon_opacity <= 0.7:
+            self.colon_opacity = 0.7
+            self.blink_direction = 1
+        elif self.colon_opacity >= 1.0:
+            self.colon_opacity = 1.0
+            self.blink_direction = -1
+
+        alpha = int(self.colon_opacity * 255)
+        self.colon.setStyleSheet(
+            f"color: rgba(230, 230, 250, {alpha}); background: transparent;"
+        )
     def update_timer(self):
         if self.running:
             now = time.monotonic()
@@ -108,7 +115,11 @@ class TimerOverlay(QWidget):
             self.running = False
             self.timer.stop()
             self.blink.stop()
-            self.opacity_effect.setOpacity(1.0)
+            self.colon_opacity = 1.0
+            self.blink_direction = -1
+            self.colon.setStyleSheet(
+                "color: #E6E6FA; background: transparent;"
+            )
         else:
             self.running = True
             self.last_tick = time.monotonic()
@@ -122,7 +133,11 @@ class TimerOverlay(QWidget):
         self.click_timer.stop()
         self.elapsed = 0.0
         self.last_tick = None
-        self.opacity_effect.setOpacity(1.0)
+        self.colon_opacity = 1.0
+        self.blink_direction = -1
+        self.colon.setStyleSheet(
+            "color: #E6E6FA; background: transparent;"
+        )
         self.refresh_display()
 
     def handle_single_click(self):
